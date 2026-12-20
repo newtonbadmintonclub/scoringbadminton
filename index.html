@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Score Mabar Newton Badminton</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      background: #0f172a;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      padding: 16px;
+    }
+    h1 {
+      text-align: center;
+      font-size: 1.2rem;
+      margin: 0 0 12px;
+      color: #38bdf8;
+    }
+    .board {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      flex: 1;
+    }
+    .side {
+      background: #1e293b;
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      border: 3px solid transparent;
+      transition: 0.2s;
+    }
+    .side.serving { border-color: #22c55e; }
+    .name {
+      width: 100%;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid #334155;
+      color: #fff;
+      text-align: center;
+      font-size: 1.1rem;
+      font-weight: 700;
+      padding: 4px;
+    }
+    .badge {
+      font-size: 0.75rem;
+      color: #22c55e;
+      min-height: 18px;
+      margin-top: 6px;
+      font-weight: 600;
+    }
+    .score {
+      font-size: clamp(3.5rem, 12vw, 5rem);
+      font-weight: 800;
+      line-height: 1;
+      margin: 12px 0;
+      user-select: none;
+    }
+    .sets {
+      font-size: 0.9rem;
+      color: #94a3b8;
+      margin-bottom: 10px;
+    }
+    .btn-add {
+      width: 100%;
+      padding: 14px;
+      font-size: 1.1rem;
+      font-weight: 700;
+      border: none;
+      border-radius: 12px;
+      background: #2563eb;
+      color: #fff;
+      cursor: pointer;
+    }
+    .btn-add:active { transform: scale(0.97); }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .ctrl {
+      padding: 10px;
+      border: none;
+      border-radius: 10px;
+      background: #334155;
+      color: #f8fafc;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .status {
+      text-align: center;
+      margin-top: 12px;
+      font-weight: 700;
+      color: #fbbf24;
+      min-height: 22px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Score Mabar Newton Badminton</h1>
+
+  <div class="board" id="board">
+    <div class="side serving" id="card0">
+      <input class="name" id="name0" value="Tim A" />
+      <div class="badge" id="serve0">SERVIS</div>
+      <div class="score" id="score0">0</div>
+      <div class="sets" id="sets0">Set: 0</div>
+      <button class="btn-add" onclick="addPoint(0)">+1 Poin</button>
+    </div>
+
+    <div class="side" id="card1">
+      <input class="name" id="name1" value="Tim B" />
+      <div class="badge" id="serve1"></div>
+      <div class="score" id="score1">0</div>
+      <div class="sets" id="sets1">Set: 0</div>
+      <button class="btn-add" onclick="addPoint(1)">+1 Poin</button>
+    </div>
+  </div>
+
+  <div class="status" id="status">Set 1</div>
+
+  <div class="controls">
+    <button class="ctrl" onclick="undo()">↩ Undo</button>
+    <button class="ctrl" onclick="swapSides()">⇄ Tukar Sisi</button>
+    <button class="ctrl" onclick="resetMatch()">↻ Reset</button>
+  </div>
+
+  <script>
+    let state = {
+      scores: [0, 0],
+      sets: [0, 0],
+      server: 0,
+      matchOver: false,
+      swapped: false
+    };
+    let history = [];
+
+    function applyBoardOrder() {
+      const board = document.getElementById("board");
+      const card0 = document.getElementById("card0");
+      const card1 = document.getElementById("card1");
+      if (state.swapped) {
+        board.appendChild(card0);
+      } else {
+        board.prepend(card0);
+        board.appendChild(card1);
+      }
+    }
+
+    function render() {
+      for (let i = 0; i < 2; i++) {
+        document.getElementById("score" + i).textContent = state.scores[i];
+        document.getElementById("sets" + i).textContent = "Set: " + state.sets[i];
+        document.getElementById("card" + i).classList.toggle("serving", state.server === i && !state.matchOver);
+        document.getElementById("serve" + i).textContent = (state.server === i && !state.matchOver) ? "SERVIS" : "";
+      }
+      applyBoardOrder();
+      const setNum = state.sets[0] + state.sets[1] + 1;
+      if (!state.matchOver) {
+        document.getElementById("status").textContent = "Set " + setNum;
+      }
+    }
+
+    function addPoint(team) {
+      if (state.matchOver) return;
+      history.push(JSON.parse(JSON.stringify(state)));
+      state.scores[team]++;
+      state.server = team;
+
+      const a = state.scores[0], b = state.scores[1];
+      const max = Math.max(a, b), min = Math.min(a, b);
+
+      if ((max >= 21 && max - min >= 2) || max === 30) {
+        const winner = a > b ? 0 : 1;
+        state.sets[winner]++;
+        const winnerName = document.getElementById("name" + winner).value || (winner === 0 ? "Tim A" : "Tim B");
+
+        if (state.sets[winner] === 2) {
+          state.matchOver = true;
+          document.getElementById("status").textContent = "Menang: " + winnerName + "!";
+        } else {
+          state.scores = [0, 0];
+          state.server = winner;
+          document.getElementById("status").textContent = winnerName + " memenangkan set!";
+        }
+      }
+      render();
+    }
+
+    function undo() {
+      if (history.length === 0) return;
+      state = history.pop();
+      render();
+    }
+
+    function swapSides() {
+      state.swapped = !state.swapped;
+      applyBoardOrder();
+    }
+
+    function resetMatch() {
+      history = [];
+      state = {
+        scores: [0, 0],
+        sets: [0, 0],
+        server: 0,
+        matchOver: false,
+        swapped: state.swapped
+      };
+      render();
+    }
+
+    render();
+  </script>
+</body>
+</html>
